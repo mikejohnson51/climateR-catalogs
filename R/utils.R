@@ -196,13 +196,27 @@ read_stac_collection <- function(url, id, asset_name = "zarr-s3-osn") {
   # Spatial metadata
   X1   <- x_dim$d$extent[[1]]
   Xn   <- x_dim$d$extent[[2]]
-  Y1   <- y_dim$d$extent[[1]]
-  Yn   <- y_dim$d$extent[[2]]
   resX <- abs(x_dim$d$step)
   resY <- abs(y_dim$d$step)
   ncols <- round((Xn - X1) / resX) + 1
-  nrows <- round((Yn - Y1) / resY) + 1
-  toptobottom <- if (!is.null(y_dim$d$step) && y_dim$d$step < 0) TRUE else FALSE
+
+  # A STAC cube:dimensions extent is [min, max]; the sign of the step says which
+  # end the store starts at. Follow the convention climateR uses when it reads
+  # a grid itself (.resource_grid(), behind read_dap_file()), which the OPeNDAP
+  # and ERDDAP rows in this catalog already follow: Y1 and Yn are the first and
+  # last stored Y values, and toptobottom is TRUE when Y is stored ascending
+  # (south to north).
+  y_ext <- unlist(y_dim$d$extent)
+  if (length(y_ext) != 2 || anyNA(y_ext)) {
+    stop("y extent must be two numbers in ", url)
+  }
+  y_min <- min(y_ext)
+  y_max <- max(y_ext)
+  y_descending <- y_dim$d$step < 0
+  Y1 <- if (y_descending) y_max else y_min
+  Yn <- if (y_descending) y_min else y_max
+  nrows <- round((y_max - y_min) / resY) + 1
+  toptobottom <- !y_descending
 
   # CRS from reference_system
   crs_str <- NA_character_
